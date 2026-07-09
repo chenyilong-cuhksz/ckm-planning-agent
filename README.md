@@ -25,12 +25,13 @@ Git. The app recreates the runtime directories as needed.
 
 This code accompanies the paper:
 
-Y. Chen, Y. Guo, and J. Xu, "A CKM-Assisted Network Planning Agent for Modular
-Deployment Optimization," in Proc. IEEE ICCC 2026 Workshop, 2026.
+Y. Chen, Y. Guo, and J. Xu, "An LLM-Orchestrated Agent Framework for
+CKM-Assisted Network Deployment Optimization," in Proc. IEEE ICCC 2026
+Workshop, 2026.
 
 ```bibtex
 @inproceedings{chen2026ckmagent,
-  title = {A CKM-Assisted Network Planning Agent for Modular Deployment Optimization},
+  title = {An LLM-Orchestrated Agent Framework for CKM-Assisted Network Deployment Optimization},
   author = {Chen, Yilong and Guo, Yuan and Xu, Jie},
   booktitle = {Proc. IEEE ICCC 2026 Workshop},
   year = {2026}
