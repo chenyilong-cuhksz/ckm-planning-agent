@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ckm-agent.local/schemas/workflow.schema.json",
+  "title": "CKM-Agent Deployment Workflow",
+  "type": "object",
+  "required": ["version", "task_type", "scene", "modules"],
+  "additionalProperties": true,
+  "properties": {
+    "version": {
+      "type": "integer",
+      "const": 1
+    },
+    "task_type": {
+      "type": "string",
+      "enum": ["bs", "irs", "uav"]
+    },
+    "scene": {
+      "type": "string",
+      "minLength": 1
+    },
+    "requirement": {
+      "type": "string"
+    },
+    "explanation": {
+      "type": "string"
+    },
+    "modules": {
+      "type": "object",
+      "required": ["target", "candidate", "ckm", "optimizer"],
+      "additionalProperties": false,
+      "properties": {
+        "target": {
+          "$ref": "#/$defs/module_ref"
+        },
+        "candidate": {
+          "$ref": "#/$defs/module_ref"
+        },
+        "ckm": {
+          "$ref": "#/$defs/module_ref"
+        },
+        "optimizer": {
+          "$ref": "#/$defs/module_ref"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "module_ref": {
+      "type": "object",
+      "required": ["id", "config"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$"
+        },
+        "config": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}

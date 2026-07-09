@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CKM Planning Agent</title>
+    <link rel="stylesheet" href="/static/styles.css">
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="control-pane" aria-label="CKM-assisted network planning agent controls">
+        <div class="brand-row">
+          <div>
+            <h1>CKM Planning Agent</h1>
+            <p>Compose CKM modules to plan and optimize wireless deployments.</p>
+          </div>
+          <span id="engineBadge" class="badge">loading</span>
+        </div>
+
+        <div class="step-strip" aria-label="Workflow progress">
+          <span class="active">0 API</span>
+          <span class="active">1 Scene</span>
+          <span id="taskStepDot">2 Task</span>
+        </div>
+
+        <form id="ckmForm">
+          <fieldset>
+            <legend>Step 0: Model API (optional)</legend>
+            <label>Model API Base URL
+              <input name="llm_base_url" type="url" value="https://yunwu.ai/v1" placeholder="https://provider.example/v1" autocomplete="off">
+            </label>
+            <label>Model
+              <input name="llm_model" type="text" value="gpt-5.5" placeholder="provider-model-name" autocomplete="off">
+            </label>
+            <label>API key
+              <input name="llm_api_key" type="password" placeholder="Enter your provider API key" autocomplete="new-password">
+            </label>
+            <div class="actions">
+              <button id="apiConnectButton" type="button">Test and connect</button>
+              <button id="apiDisconnectButton" type="button" class="secondary" disabled>Disconnect</button>
+            </div>
+            <p id="apiStatus" class="connection-status" aria-live="polite">No model API connected</p>
+            <p class="helper-text">Connect a compatible model endpoint to analyze scene semantics and translate natural-language requirements into a module workflow. Manual module selection remains available without it.</p>
+          </fieldset>
+
+          <fieldset>
+            <legend>Step 1: Scene Preparation</legend>
+            <div class="scene-import-block">
+              <label class="checkbox-field">
+                <input name="scene_self_check" type="checkbox" checked> Enable scene self-check
+              </label>
+              <label>Scene model file
+                <input id="sceneFileInput" name="scene_import_file" type="file" accept=".stl,.ply,.osm">
+              </label>
+              <div class="actions single">
+                <button id="mapSourceButton" type="button" class="secondary">Select area from online map</button>
+              </div>
+              <label>Scene description
+                <textarea name="scene_import_description" rows="3" placeholder="Example: indoor meeting room, concrete walls, wooden desks and chairs"></textarea>
+              </label>
+              <div class="grid two compact-grid">
+                <label>Input unit
+                  <select name="scene_import_unit">
+                    <option value="m">meters (m)</option>
+                    <option value="cm">centimeters (cm)</option>
+                    <option value="mm">millimeters (mm)</option>
+                  </select>
+                </label>
+                <label>Up axis
+                  <select name="scene_import_up_axis">
+                    <option value="z">Z axis</option>
+                    <option value="y">Y axis</option>
+                    <option value="x">X axis</option>
+                  </select>
+                </label>
+              </div>
+              <div class="actions single">
+                <button id="sceneAnalyzeButton" type="button">Analyze geometry and materials</button>
+              </div>
+              <p id="sceneImportStatus" class="connection-status" aria-live="polite">Import STL, PLY, or OSM files and edit the material proposal before building a CKM scene.</p>
+              <div id="sceneProposal" class="scene-proposal" hidden>
+                <img id="scenePreview" alt="Imported scene preview">
+                <p id="sceneProposalSummary"></p>
+                <button id="sceneObjectToggleButton" type="button" class="secondary scene-object-toggle" hidden>Show all components</button>
+                <div id="sceneObjectEditor" class="scene-object-editor"></div>
+                <button id="sceneAddObjectButton" type="button" class="secondary">Add cuboid structure</button>
+                <label>Natural-language scene edit
+                  <textarea name="scene_edit_instruction" rows="3" placeholder="Example: add a 0.2 m thick ground slab that extends 5% beyond the scene. Use the delete buttons above to remove components."></textarea>
+                </label>
+                <div class="actions single">
+                  <button id="sceneEditPlanButton" type="button" class="secondary" disabled>Apply scene edit</button>
+                </div>
+                <p id="sceneEditStatus" class="connection-status" aria-live="polite" hidden></p>
+                <div id="sceneAgentPanel" class="scene-agent-panel">
+                  <div class="agent-heading">
+                    <strong>Scene self-check</strong>
+                    <span id="sceneAgentStatusBadge" class="badge neutral">idle</span>
+                  </div>
+                  <div class="actions">
+                    <button id="sceneAgentCheckButton" type="button" class="secondary">Run scene self-check</button>
+                    <button id="sceneAgentApplyButton" type="button" class="secondary" disabled>Apply low-risk fixes</button>
+                  </div>
+                  <p id="sceneAgentStatus" class="connection-status" aria-live="polite">Scene agent checks the current scene proposal before build.</p>
+                  <div id="sceneAgentReport" class="agent-trace scene-agent-report" hidden></div>
+                </div>
+                <label>Scene name
+                  <input name="scene_import_label" type="text" placeholder="Custom scene name">
+                </label>
+                <div class="actions single">
+                  <button id="sceneBuildButton" type="button">Build and validate scene</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="section-divider"><span>Available scenes</span></div>
+            <label>Scene
+              <select id="sceneSelect" name="scene"></select>
+            </label>
+            <label>Structure slice height Z / m
+              <input name="plane_height" type="number" step="any" min="0">
+            </label>
+            <div class="bounds-strip" id="boundsStrip"></div>
+            <div class="actions">
+              <button id="structureButton" type="button">Generate structure map</button>
+              <button id="wallIndexButton" type="button" class="secondary">Generate wall index map</button>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Step 2: Deployment/Planning Optimization</legend>
+            <p class="helper-text task-intro">Select a planning task first. The module catalog and parameter panels will narrow to compatible target, candidate, CKM, and optimizer modules.</p>
+            <div class="task-choice" role="group" aria-label="Deployment task">
+              <button id="taskBsButton" class="task-card secondary" type="button" data-task="bs">
+                <strong>BS deployment</strong>
+                <span>Build an X2X CKM from legal base-station candidates to the target receiver region.</span>
+              </button>
+              <button id="taskIrsButton" class="task-card secondary" type="button" data-task="irs">
+                <strong>IRS deployment</strong>
+                <span>Use a known BS and construct a cascaded BS-IRS-receiver CKM.</span>
+              </button>
+              <button id="taskUavButton" class="task-card secondary" type="button" data-task="uav">
+                <strong>UAV trajectory</strong>
+                <span>Find the shortest collision-free route that satisfies SNR or SINR constraints.</span>
+              </button>
+            </div>
+
+            <div id="workflowPanel" hidden>
+              <div class="api-guide">
+                <strong id="workflowTitle">Deployment workflow</strong>
+                <p>Describe the deployment goal, configure the module workflow, then run it directly or let the agent revise it across attempts.</p>
+              </div>
+              <label>Deployment requirement
+                <textarea name="deployment_requirement" rows="4" placeholder="Describe the target region, candidate constraints, coverage threshold, and optimization preference"></textarea>
+              </label>
+              <div class="actions">
+                <button id="workflowPlanButton" type="button" disabled>Plan workflow / load config</button>
+                <button id="workflowResetButton" type="button" class="secondary">Reset defaults</button>
+              </div>
+              <p id="workflowStatus" class="connection-status" aria-live="polite">Select a task to load modules.</p>
+
+              <div id="moduleChain" class="module-chain">
+                <article class="module-card">
+                  <span class="module-index">1</span>
+                  <label>Target module
+                    <select id="targetModule" name="target_module"></select>
+                  </label>
+                  <p id="targetModuleDescription"></p>
+                </article>
+                <article class="module-card">
+                  <span class="module-index">2</span>
+                  <label>Candidate module
+                    <select id="candidateModule" name="candidate_module"></select>
+                  </label>
+                  <p id="candidateModuleDescription"></p>
+                </article>
+                <article class="module-card">
+                  <span class="module-index">3</span>
+                  <label>CKM module
+                    <select id="ckmModule" name="ckm_module"></select>
+                  </label>
+                  <p id="ckmModuleDescription"></p>
+                </article>
+                <article class="module-card">
+                  <span class="module-index">4</span>
+                  <label>Optimizer module
+                    <select id="optimizerModule" name="optimizer_module"></select>
+                  </label>
+                  <p id="optimizerModuleDescription"></p>
+                </article>
+              </div>
+
+              <section class="module-config shared-config">
+                <h3>Module 3: CKM Settings</h3>
+                <span class="subsection-title">Radio and receiver</span>
+                <div class="grid two compact-grid">
+                  <label>Quality metric
+                    <select name="quality_metric">
+                      <option value="rx_power">Received power dBm</option>
+                      <option value="snr">SNR dB</option>
+                      <option value="sinr">SINR dB</option>
+                    </select>
+                  </label>
+                  <label>Frequency GHz <input name="frequency_ghz" type="number" step="any" min="0.01" value="3.5"></label>
+                  <label>Tx power dBm <input name="tx_power_dbm" type="number" step="any" value="10"></label>
+                  <label>Receiver noise power dBm <input name="noise_floor_dbm" type="number" step="any" value="-80"></label>
+                  <label>Random seed <input name="seed" type="number" step="1" value="42"></label>
+                  <label><span id="displayFloorLabel">Display floor dBm</span> <input name="display_min_dbm" type="number" step="any" value="-120"></label>
+                  <label id="receiverHeightField">Receiver height m <input name="receiver_height_m" type="number" step="any"></label>
+                  <label><span id="receiverGridLabel">Receiver grid m</span> <input name="receiver_grid_m" type="number" step="any" min="0.05"></label>
+                  <label><span id="qualityThresholdLabel">Coverage threshold dBm</span> <input name="coverage_threshold_dbm" type="number" step="any" value="-90"></label>
+                  <label>Antenna pattern
+                    <select name="antenna_pattern">
+                      <option value="iso">iso</option>
+                      <option value="dipole">dipole</option>
+                      <option value="tr38901">tr38901</option>
+                    </select>
+                  </label>
+                  <label>Tx array
+                    <span class="inline-fields">
+                      <input name="tx_rows" type="number" step="1" min="1" max="16" value="1" aria-label="Tx rows">
+                      <input name="tx_cols" type="number" step="1" min="1" max="16" value="1" aria-label="Tx columns">
+                    </span>
+                  </label>
+                </div>
+                <span class="subsection-title">Ray tracing</span>
+                <div class="grid two compact-grid">
+                  <label>Ray tracing samples <input name="rt_samples_per_tx" type="number" step="1" min="100" value="200000"></label>
+                  <label>Max path depth <input name="rt_max_depth" type="number" step="1" min="0" max="12" value="3"></label>
+                </div>
+                <div class="toggle-grid">
+                  <label><input name="los" type="checkbox" checked> LOS</label>
+                  <label><input name="specular_reflection" type="checkbox"> Specular</label>
+                  <label><input name="diffuse_reflection" type="checkbox" checked> Diffuse</label>
+                  <label><input name="refraction" type="checkbox" checked> Refraction</label>
+                  <label><input name="diffraction" type="checkbox"> Diffraction</label>
+                </div>
+                <div id="irsCkmExtras" hidden>
+                  <span class="subsection-title">IRS link inputs</span>
+                  <div class="grid three compact-grid">
+                    <label>BS X <input name="tx_x" type="number" step="any"></label>
+                    <label>BS Y <input name="tx_y" type="number" step="any"></label>
+                    <label>BS Z <input name="tx_z" type="number" step="any"></label>
+                    <label>IRS rows <input name="irs_rows" type="number" step="1" min="1" max="32" value="8"></label>
+                    <label>IRS columns <input name="irs_cols" type="number" step="1" min="1" max="32" value="8"></label>
+                    <label>Phase control
+                      <select name="phase_mode">
+                        <option value="discrete" selected>Discrete</option>
+                        <option value="continuous">Continuous</option>
+                      </select>
+                    </label>
+                    <label>Discrete phase levels <input name="phase_levels" type="number" step="1" min="2" max="64" value="4"></label>
+                  </div>
+                  <p class="field-note">Use the known BS position and shared RT settings to build the BS-target and BS-IRS channel maps.</p>
+                  <div class="actions single">
+                    <button id="blindspotScanButton" type="button" class="secondary">Identify blind spots</button>
+                  </div>
+                </div>
+                <div id="uavCkmExtras" hidden>
+                  <span class="subsection-title">UAV link inputs</span>
+                  <label>Base stations, one x, y, z per line
+                    <textarea name="uav_base_stations" rows="4" placeholder="0, 0, 10&#10;40, 20, 10"></textarea>
+                  </label>
+                  <p class="field-note">These transmitters define the wireless quality map used by the UAV feasible-grid and path optimizer.</p>
+                </div>
+              </section>
+
+              <section class="module-config candidate-config">
+                <h3>Module 2: Candidate Settings</h3>
+                <div id="candidateRegionConfig">
+                  <span class="subsection-title">Region grid candidates</span>
+                  <div class="grid two compact-grid">
+                    <label>X min <input name="candidate_region_x_min" type="number" step="any"></label>
+                    <label>X max <input name="candidate_region_x_max" type="number" step="any"></label>
+                    <label>Y min <input name="candidate_region_y_min" type="number" step="any"></label>
+                    <label>Y max <input name="candidate_region_y_max" type="number" step="any"></label>
+                    <label>Deployment height m <input name="candidate_region_height" type="number" step="any"></label>
+                    <label>Candidate spacing m <input name="candidate_region_spacing" type="number" step="any" min="0.05"></label>
+                    <label>Structure clearance m <input name="candidate_region_clearance" type="number" step="any" min="0" value="0.25"></label>
+                  </div>
+                </div>
+                <div id="candidateWallConfig" hidden>
+                  <span class="subsection-title">Wall-mounted candidates</span>
+                  <div class="grid two compact-grid">
+                    <label>Building / structure
+                      <select name="candidate_wall_structure">
+                        <option value="">All mountable structures</option>
+                      </select>
+                    </label>
+                    <label>Wall mount height m <input name="candidate_wall_height" type="number" step="any"></label>
+                    <label>X min <input name="candidate_wall_x_min" type="number" step="any"></label>
+                    <label>X max <input name="candidate_wall_x_max" type="number" step="any"></label>
+                    <label>Y min <input name="candidate_wall_y_min" type="number" step="any"></label>
+                    <label>Y max <input name="candidate_wall_y_max" type="number" step="any"></label>
+                    <label>Candidate spacing m <input name="candidate_wall_spacing" type="number" step="any" min="0.05"></label>
+                    <label>Wall offset m <input name="candidate_wall_offset" type="number" step="any" min="0.01" value="0.08"></label>
+                    <label id="candidateWallReferenceField">Min distance from known BS m <input name="candidate_wall_reference_distance" type="number" step="any" min="0" value="0"></label>
+                  </div>
+                  <label>Wall codes / IDs / labels
+                    <input name="candidate_wall_labels" type="text" placeholder="Example: W012, W013. Leave blank for no wall-code filter.">
+                  </label>
+                  <label id="irsWallMountOption" class="checkbox-field" hidden>
+                    <input name="candidate_wall_flush_mount" type="checkbox" checked> Flush-mounted IRS orientation
+                  </label>
+                  <p class="field-note">Generate the wall index map first, then enter wall codes. Empty wall codes use all walls from the selected structure; explicit wall codes are intersected with the structure filter.</p>
+                </div>
+                <div id="candidateExplicitConfig" class="explicit-candidates" hidden>
+                  <span class="subsection-title">Explicit candidates</span>
+                  <label>One x, y, z coordinate per line
+                    <textarea name="candidate_points" rows="4" placeholder="1.0, 2.0, 1.5&#10;4.0, 3.5, 1.5"></textarea>
+                  </label>
+                </div>
+              </section>
+
+              <section id="explicitTargetConfig" class="module-config" hidden>
+                <h3>Module 1: Explicit Receiver Target</h3>
+                <label>One receiver x, y, z coordinate per line
+                  <textarea name="target_receiver_points" rows="4" placeholder="15.0, 30.0, 1.5&#10;18.0, 32.0, 1.5"></textarea>
+                </label>
+                <p class="field-note">Each receiver is expanded to a target cell using the shared receiver grid. Omit z to use the shared receiver height.</p>
+              </section>
+
+              <section id="optimizerConfig" class="module-config optimizer-config">
+                <h3>Module 4: Optimizer Settings</h3>
+                <div class="grid two compact-grid">
+                  <label>Node count / max nodes
+                    <input name="optimizer_node_count" type="number" step="1" min="1" max="8" value="1">
+                  </label>
+                  <label>Swap rounds
+                    <input name="optimizer_swap_rounds" type="number" step="1" min="0" max="10" value="2">
+                  </label>
+                </div>
+                <p id="optimizerConfigHint" class="field-note">Single-node exhaustive modules lock the node count to 1. Fast and quality modes are selected by the optimizer module.</p>
+              </section>
+
+              <section id="bsConfig" class="module-config task-config" hidden>
+                <h3>Module 1: BS Target Settings</h3>
+                <div id="bsRectangularTargetConfig">
+                  <span class="subsection-title">Target region</span>
+                  <div class="grid two compact-grid">
+                  <label>X min <input name="bs_target_x_min" type="number" step="any"></label>
+                  <label>X max <input name="bs_target_x_max" type="number" step="any"></label>
+                  <label>Y min <input name="bs_target_y_min" type="number" step="any"></label>
+                  <label>Y max <input name="bs_target_y_max" type="number" step="any"></label>
+                  </div>
+                </div>
+                <span class="subsection-title">Quality and optimization</span>
+                <div class="grid two compact-grid">
+                  <label class="checkbox-field"><input name="bs_exclude_dead_zones" type="checkbox" checked> Exclude blocked region</label>
+                  <label>Objective
+                    <select name="bs_objective">
+                      <option value="maximize_coverage">Maximize coverage</option>
+                      <option value="maximize_mean_power">Maximize mean power</option>
+                      <option value="maximize_worst_power">Maximize worst-cell power</option>
+                    </select>
+                  </label>
+                </div>
+              </section>
+
+              <section id="irsConfig" class="module-config task-config" hidden>
+                <h3>Module 1: IRS Target Settings</h3>
+                <span class="subsection-title">Enhancement target</span>
+                <div class="grid two compact-grid">
+                  <label>Objective
+                    <select name="irs_deploy_objective">
+                      <option value="maximize_coverage">Maximize coverage</option>
+                      <option value="maximize_mean_power">Maximize mean power</option>
+                      <option value="maximize_worst_power">Maximize worst-cell power</option>
+                    </select>
+                  </label>
+                  <label class="checkbox-field"><input name="irs_exclude_dead_zones" type="checkbox" checked> Exclude blocked region</label>
+                </div>
+                <div id="irsRectangularTargetConfig" class="grid two compact-grid">
+                  <label>X min <input name="irs_deploy_target_x_min" type="number" step="any"></label>
+                  <label>X max <input name="irs_deploy_target_x_max" type="number" step="any"></label>
+                  <label>Y min <input name="irs_deploy_target_y_min" type="number" step="any"></label>
+                  <label>Y max <input name="irs_deploy_target_y_max" type="number" step="any"></label>
+                </div>
+                <p class="field-note">Use Module 3 to scan blind spots from the known BS, then set the target region to the area that needs IRS enhancement.</p>
+              </section>
+
+              <section id="uavConfig" class="module-config task-config" hidden>
+                <h3>Module 1: UAV Target Route</h3>
+                <span class="subsection-title">Route endpoints</span>
+                <div class="grid two compact-grid">
+                  <label>Start X <input name="uav_start_x" type="number" step="any"></label>
+                  <label>Start Y <input name="uav_start_y" type="number" step="any"></label>
+                  <label>Goal X <input name="uav_goal_x" type="number" step="any"></label>
+                  <label>Goal Y <input name="uav_goal_y" type="number" step="any"></label>
+                  <label>Flight altitude m <input name="uav_flight_altitude" type="number" step="any"></label>
+                </div>
+                <label>Ordered waypoints, one x, y per line
+                  <textarea name="uav_waypoints" rows="3" placeholder="30, 20&#10;65, 48"></textarea>
+                </label>
+              </section>
+
+              <section id="uavCandidateConfig" class="module-config task-config" hidden>
+                <h3>Module 2: UAV Feasible Grid</h3>
+                <span class="subsection-title">Planning region</span>
+                <div class="grid two compact-grid">
+                  <label>X min <input name="uav_region_x_min" type="number" step="any"></label>
+                  <label>X max <input name="uav_region_x_max" type="number" step="any"></label>
+                  <label>Y min <input name="uav_region_y_min" type="number" step="any"></label>
+                  <label>Y max <input name="uav_region_y_max" type="number" step="any"></label>
+                  <label>Structure clearance m <input name="uav_clearance" type="number" step="any" min="0" value="0.25"></label>
+                  <label class="checkbox-field"><input name="uav_exclude_dead_zones" type="checkbox" checked> Exclude blocked region</label>
+                </div>
+                <p class="field-note">The feasible grid combines this region with the shared CKM quality map, wireless threshold, blocked-region mask, and clearance.</p>
+              </section>
+
+              <section id="uavOptimizerConfig" class="module-config optimizer-config" hidden>
+                <h3>Module 4: UAV Optimizer Settings</h3>
+                <div class="grid two compact-grid">
+                  <label>Corridor width m <input name="uav_corridor_width" type="number" step="any" min="0.05" value="2"></label>
+                  <label>Snap radius m <input name="uav_snap_radius" type="number" step="any" min="0.05" value="5"></label>
+                </div>
+                <p class="field-note">If a control point falls inside a building or below the wireless threshold, the solver searches for the nearest feasible grid point within this radius.</p>
+              </section>
+
+              <section id="agentPanel" class="module-config agent-panel optimizer-execution">
+                <div class="agent-heading">
+                  <strong>Optimization execution</strong>
+                  <span id="agentStatusBadge" class="badge neutral">idle</span>
+                </div>
+                <label class="checkbox-field">
+                  <input name="optimizer_self_check" type="checkbox"> Enable agent self-check planning
+                </label>
+                <div id="agentSelfCheckOptions" class="grid two compact-grid" hidden>
+                  <label>Max attempts
+                    <input name="agent_max_iterations" type="number" min="1" max="8" step="1" value="3">
+                  </label>
+                  <label id="agentCoverageTargetField">Target coverage
+                    <input name="agent_target_coverage" type="number" min="1" max="100" step="any" placeholder="not set">
+                  </label>
+                  <label id="agentMeanTargetField">Target mean quality
+                    <input name="agent_target_mean_quality" type="number" step="any" placeholder="not set">
+                  </label>
+                  <label id="agentWorstTargetField">Target worst quality
+                    <input name="agent_target_worst_quality" type="number" step="any" placeholder="not set">
+                  </label>
+                  <label id="uavRefineGridField" class="checkbox-field" hidden>
+                    <input name="uav_agent_refine_grid" type="checkbox" checked> Refine planning grid
+                  </label>
+                  <label id="uavPathSmoothingField" class="checkbox-field" hidden>
+                    <input name="uav_agent_path_smoothing" type="checkbox" checked> Allow path smoothing
+                  </label>
+                  <label id="uavMaxGridCellsField" hidden>Max planning cells
+                    <input name="uav_agent_max_grid_cells" type="number" min="100" max="240000" step="100" value="240000">
+                  </label>
+                </div>
+                <div class="actions solve-actions">
+                  <button id="workflowSolveButton" type="button">Run optimization</button>
+                  <button id="agentStepButton" type="button" class="secondary" disabled>Step self-check</button>
+                </div>
+                <p id="agentStatus" class="connection-status" aria-live="polite">Configure the four modules, then run direct optimization or enable self-check planning.</p>
+                <div id="agentTrace" class="agent-trace" hidden></div>
+              </section>
+            </div>
+          </fieldset>
+        </form>
+      </section>
+
+      <section class="result-pane" aria-label="CKM-assisted network planning agent results">
+        <div class="result-toolbar">
+          <div>
+            <h2 id="resultTitle">Scene Structure Map</h2>
+            <p id="statusText" aria-live="polite">Ready</p>
+          </div>
+          <div class="view-toggle" role="group" aria-label="Result view">
+            <button type="button" class="active" data-view="structure">Structure</button>
+            <button type="button" data-view="material">Materials</button>
+            <button type="button" data-view="structure3d">Scene 3D</button>
+            <button type="button" data-view="blind">Blind Spots</button>
+            <button type="button" data-view="deployment">Deployment</button>
+            <button type="button" data-view="deployment3d">Result 3D</button>
+          </div>
+          <div id="statGrid" class="stat-grid"></div>
+        </div>
+        <div class="map-frame">
+          <img id="mapImage" alt="CKM planning result">
+          <div id="threeViewport" class="three-viewport" hidden></div>
+          <div id="emptyState" class="empty-state">Generate a structure map to begin.</div>
+        </div>
+        <pre id="messageLog" class="message-log" aria-live="polite"></pre>
+        <section id="sceneReproPanel" class="repro-panel" hidden>
+          <div class="repro-heading">
+            <h3>Scene Reuse Configuration</h3>
+            <button id="saveSceneReproButton" type="button" class="secondary">Save scene config</button>
+            <button id="copySceneReproButton" type="button" class="secondary">Copy scene config</button>
+          </div>
+          <textarea id="sceneReproText" rows="8" readonly></textarea>
+        </section>
+        <section id="deploymentReproPanel" class="repro-panel" hidden>
+          <div class="repro-heading">
+            <h3>Deployment Reuse Configuration</h3>
+            <button id="saveDeploymentReproButton" type="button" class="secondary">Save deployment config</button>
+            <button id="copyDeploymentReproButton" type="button" class="secondary">Copy deployment config</button>
+          </div>
+          <textarea id="deploymentReproText" rows="8" readonly></textarea>
+        </section>
+      </section>
+    </main>
+    <script src="/static/app.js"></script>
+    <script type="module" src="/static/three_viewer.js"></script>
+  </body>
+</html>

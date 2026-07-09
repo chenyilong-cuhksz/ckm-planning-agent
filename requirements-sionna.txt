@@ -1,0 +1,3 @@
+# Optional runtime dependencies for real ray-tracing solves.
+# Install these inside the Python environment referenced by CKM_SIONNA_PYTHON.
+sionna-rt>=2.0.1

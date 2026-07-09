@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ckm-agent.local/schemas/artifact.schema.json",
+  "title": "CKM-Agent Artifact Envelope",
+  "type": "object",
+  "required": ["schema", "kind", "metadata", "payload"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "type": "string",
+      "const": "ckm-agent-artifact/v1"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "SceneContext",
+        "TargetSpec",
+        "CandidateSet",
+        "CKMArtifact",
+        "OptimizationResult",
+        "WorkflowTrace"
+      ]
+    },
+    "metadata": {
+      "type": "object",
+      "required": ["created_at", "producer"],
+      "additionalProperties": true,
+      "properties": {
+        "created_at": {
+          "type": "string"
+        },
+        "producer": {
+          "type": "string"
+        },
+        "scene": {
+          "type": "string"
+        },
+        "task_type": {
+          "type": "string",
+          "enum": ["bs", "irs", "uav"]
+        },
+        "hash": {
+          "type": "string"
+        }
+      }
+    },
+    "payload": {
+      "type": "object"
+    }
+  }
+}

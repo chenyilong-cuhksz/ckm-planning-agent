@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Map Area Import - CKM Planning Agent</title>
+  <link rel="stylesheet" href="/static/vendor/leaflet.css">
+  <link rel="stylesheet" href="/static/map_import.css">
+</head>
+<body>
+  <main class="map-import-shell">
+    <aside class="map-controls" aria-label="Map import controls">
+      <header>
+        <span class="eyebrow">CKM Planning Agent</span>
+        <h1>Map Area Import</h1>
+        <p>Select a small urban area, export OSM, or convert it directly into a scene draft.</p>
+      </header>
+
+      <section>
+        <h2>OpenStreetMap</h2>
+        <button id="drawBoundsButton" type="button">Draw bounds</button>
+        <div class="coordinate-grid">
+          <label>West longitude <input id="westInput" type="number" step="0.000001"></label>
+          <label>South latitude <input id="southInput" type="number" step="0.000001"></label>
+          <label>East longitude <input id="eastInput" type="number" step="0.000001"></label>
+          <label>North latitude <input id="northInput" type="number" step="0.000001"></label>
+        </div>
+        <p id="areaSummary" class="status-line" aria-live="polite"></p>
+        <label>Scene description
+          <textarea id="descriptionInput" rows="3">OpenStreetMap urban building scene</textarea>
+        </label>
+        <div class="action-stack">
+          <a id="downloadOsmLink" class="button secondary" href="#">Download .osm file</a>
+          <button id="importOsmButton" type="button">Load into CKM Planning Agent</button>
+        </div>
+        <p id="importStatus" class="status-line" aria-live="polite">Recommended limit: 2.5 km per side and 4 km2 total area.</p>
+        <a class="source-link" href="https://www.openstreetmap.org/export" target="_blank" rel="noreferrer">Open official OpenStreetMap export page</a>
+        <div class="local-osm-import">
+          <label>Downloaded OSM file
+            <input id="osmFileInput" type="file" accept=".osm,application/xml,text/xml">
+          </label>
+          <button id="uploadOsmButton" class="secondary" type="button">Load selected OSM</button>
+        </div>
+      </section>
+
+      <section class="external-source">
+        <h2>Map2Model</h2>
+        <p>Select an area in Map2Model, export STL, then return to the main page and import it through the STL workflow.</p>
+        <a class="button secondary" href="https://map2model.com/" target="_blank" rel="noreferrer">Open Map2Model</a>
+      </section>
+
+      <footer>Map data (c) OpenStreetMap contributors</footer>
+    </aside>
+    <section class="map-stage" aria-label="OpenStreetMap area selection">
+      <div id="map"></div>
+      <div id="drawHint" class="draw-hint" hidden>Hold and drag to draw a rectangle. Press Esc to cancel.</div>
+    </section>
+  </main>
+  <script src="/static/vendor/leaflet.js"></script>
+  <script src="/static/map_import.js"></script>
+</body>
+</html>
